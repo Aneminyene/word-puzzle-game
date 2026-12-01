@@ -12,10 +12,9 @@ import {
   ANIMATION_LOCK_MS,
   evaluateGuess,
   generateShareText,
-  getDailyTargetWord,
   getKeyboardStates,
-  getPuzzleDateString,
-  getWordChainTargetWord,
+  getTargetWordByIndex,
+  getWordChainTargetWordByIndex,
   MAX_GUESSES,
   WORD_LENGTH,
 } from './utils/gameLogic';
@@ -52,20 +51,20 @@ export function App() {
 
   const { gameState, stats, settings } = data;
 
-  const dailyPuzzle = useMemo(() => {
+  const currentPuzzle = useMemo(() => {
     if (settings.wordChainMode) {
-      return getWordChainTargetWord(ANSWERS);
+      return getWordChainTargetWordByIndex(ANSWERS, gameState.puzzleIndex);
     }
-    const standard = getDailyTargetWord(ANSWERS);
+    const standard = getTargetWordByIndex(ANSWERS, gameState.puzzleIndex);
     return {
       word: standard.word,
       dayIndex: standard.dayIndex,
       previousWord: undefined,
       requiredStartLetter: undefined,
     };
-  }, [settings.wordChainMode]);
+  }, [gameState.puzzleIndex, settings.wordChainMode]);
 
-  const targetWord = dailyPuzzle.word;
+  const targetWord = currentPuzzle.word;
 
   // Sync dark theme class on root element
   useEffect(() => {
@@ -154,7 +153,6 @@ export function App() {
       ...prev,
       gameState: {
         ...prev.gameState,
-        puzzleDate: getPuzzleDateString(),
         guesses: nextGuesses,
         status: nextStatus,
       },
@@ -170,19 +168,10 @@ export function App() {
       );
 
       if (isWin || isLoss) {
-        setData((prev) => {
-          const updated = updateStatsAfterGame(
-            prev.stats,
-            isWin,
-            nextGuesses.length,
-            prev.lastCompletedDate
-          );
-          return {
-            ...prev,
-            stats: updated.stats,
-            lastCompletedDate: updated.lastCompletedDate,
-          };
-        });
+        setData((prev) => ({
+          ...prev,
+          stats: updateStatsAfterGame(prev.stats, isWin, nextGuesses.length),
+        }));
 
         if (isWin) {
           setWinningRowIndex(currentRow);
@@ -254,7 +243,7 @@ export function App() {
         settings: { ...prev.settings, ...partial },
         gameState: switchingChainMode
           ? {
-              puzzleDate: getPuzzleDateString(),
+              puzzleIndex: prev.gameState.puzzleIndex,
               guesses: [],
               status: 'IN_PROGRESS',
             }
@@ -266,14 +255,27 @@ export function App() {
       showToast(
         partial.wordChainMode
           ? 'Word Chain mode enabled'
-          : 'Standard daily mode enabled'
+          : 'Standard mode enabled'
       );
     }
   };
 
+  const handleNextPuzzle = () => {
+    setData((prev) => ({
+      ...prev,
+      gameState: {
+        puzzleIndex: prev.gameState.puzzleIndex + 1,
+        guesses: [],
+        status: 'IN_PROGRESS',
+      },
+    }));
+    setCurrentGuess('');
+    setIsStatsOpen(false);
+  };
+
   const handleShare = async (): Promise<boolean> => {
     const text = generateShareText({
-      dayIndex: dailyPuzzle.dayIndex,
+      dayIndex: currentPuzzle.dayIndex,
       guesses: gameState.guesses,
       target: targetWord,
       won: gameState.status === 'WON',
@@ -310,7 +312,7 @@ export function App() {
     <div className="h-[100dvh] w-full flex flex-col bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-50 transition-colors overflow-hidden">
       <Header
         wordChainMode={settings.wordChainMode}
-        chainLetter={dailyPuzzle.requiredStartLetter}
+        chainLetter={currentPuzzle.requiredStartLetter}
         onOpenHelp={() => setIsHelpOpen(true)}
         onOpenStats={() => setIsStatsOpen(true)}
         onOpenSettings={() => setIsSettingsOpen(true)}
@@ -373,6 +375,7 @@ export function App() {
         targetWord={targetWord}
         highContrast={settings.highContrast}
         onShare={handleShare}
+        onNextPuzzle={handleNextPuzzle}
       />
 
       <SettingsModal

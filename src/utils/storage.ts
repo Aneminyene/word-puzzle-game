@@ -1,5 +1,5 @@
 import type { GuessNumber, PersistedData, StatsState } from '../types/game';
-import { getPuzzleDateString } from './gameLogic';
+import { getDayIndex } from './gameLogic';
 
 const STORAGE_KEY = 'wordchain_puzzle_state_v1';
 
@@ -20,11 +20,13 @@ export function createDefaultStats(): StatsState {
   };
 }
 
-export function createDefaultPersistedData(todayDate: string): PersistedData {
+export function createDefaultPersistedData(
+  initialPuzzleIndex: number = getDayIndex()
+): PersistedData {
   return {
     version: 1,
     gameState: {
-      puzzleDate: todayDate,
+      puzzleIndex: initialPuzzleIndex,
       guesses: [],
       status: 'IN_PROGRESS',
     },
@@ -38,22 +40,23 @@ export function createDefaultPersistedData(todayDate: string): PersistedData {
   };
 }
 
-export function loadPersistedData(todayDate: string = getPuzzleDateString()): PersistedData {
+export function loadPersistedData(): PersistedData {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) {
-      return createDefaultPersistedData(todayDate);
+      return createDefaultPersistedData();
     }
     const parsed = JSON.parse(raw) as Partial<PersistedData>;
-    const defaults = createDefaultPersistedData(todayDate);
-
-    const isSameDay = parsed.gameState?.puzzleDate === todayDate;
+    const defaults = createDefaultPersistedData();
 
     return {
       version: 1,
-      gameState: isSameDay && parsed.gameState
+      gameState: parsed.gameState
         ? {
-            puzzleDate: parsed.gameState.puzzleDate,
+            puzzleIndex:
+              typeof parsed.gameState.puzzleIndex === 'number'
+                ? parsed.gameState.puzzleIndex
+                : defaults.gameState.puzzleIndex,
             guesses: Array.isArray(parsed.gameState.guesses)
               ? parsed.gameState.guesses
               : [],
@@ -76,7 +79,7 @@ export function loadPersistedData(todayDate: string = getPuzzleDateString()): Pe
       lastCompletedDate: parsed.lastCompletedDate,
     };
   } catch {
-    return createDefaultPersistedData(todayDate);
+    return createDefaultPersistedData();
   }
 }
 
@@ -88,22 +91,11 @@ export function savePersistedData(data: PersistedData): void {
   }
 }
 
-function getYesterdayDateString(now: Date = new Date()): string {
-  const yesterday = new Date(now);
-  yesterday.setDate(yesterday.getDate() - 1);
-  return getPuzzleDateString(yesterday);
-}
-
 export function updateStatsAfterGame(
   stats: StatsState,
   won: boolean,
-  guessCount: number,
-  lastCompletedDate?: string,
-  now: Date = new Date()
-): { stats: StatsState; lastCompletedDate: string } {
-  const today = getPuzzleDateString(now);
-  const yesterday = getYesterdayDateString(now);
-
+  guessCount: number
+): StatsState {
   const nextStats: StatsState = {
     ...stats,
     played: stats.played + 1,
@@ -116,17 +108,11 @@ export function updateStatsAfterGame(
     nextStats.guessDistribution[clamped] =
       (nextStats.guessDistribution[clamped] ?? 0) + 1;
 
-    if (lastCompletedDate === yesterday) {
-      nextStats.currentStreak = stats.currentStreak + 1;
-    } else if (lastCompletedDate === today) {
-      nextStats.currentStreak = stats.currentStreak;
-    } else {
-      nextStats.currentStreak = 1;
-    }
+    nextStats.currentStreak = stats.currentStreak + 1;
     nextStats.maxStreak = Math.max(stats.maxStreak, nextStats.currentStreak);
   } else {
     nextStats.currentStreak = 0;
   }
 
-  return { stats: nextStats, lastCompletedDate: today };
+  return nextStats;
 }

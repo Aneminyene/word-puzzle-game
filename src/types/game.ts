@@ -4,7 +4,7 @@ export type GameStatus = 'IN_PROGRESS' | 'WON' | 'LOST';
 export type ThemeMode = 'dark' | 'light';
 
 export interface GameState {
-  puzzleDate: string;
+  puzzleIndex: number;
   guesses: string[];
   status: GameStatus;
 }

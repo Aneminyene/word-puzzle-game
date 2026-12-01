@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Check, Share2 } from 'lucide-react';
+import { useState } from 'react';
+import { ArrowRight, Check, RotateCcw, Share2 } from 'lucide-react';
 import type { GameStatus, GuessNumber, StatsState } from '../types/game';
 import { Modal } from './Modal';
 
@@ -12,24 +12,7 @@ interface StatsModalProps {
   targetWord: string;
   highContrast: boolean;
   onShare: () => Promise<boolean>;
-}
-
-function getTimeUntilMidnight(): string {
-  const now = new Date();
-  const midnight = new Date(
-    now.getFullYear(),
-    now.getMonth(),
-    now.getDate() + 1,
-    0,
-    0,
-    0
-  );
-  const diffMs = Math.max(0, midnight.getTime() - now.getTime());
-  const totalSeconds = Math.floor(diffMs / 1000);
-  const hours = String(Math.floor(totalSeconds / 3600)).padStart(2, '0');
-  const minutes = String(Math.floor((totalSeconds % 3600) / 60)).padStart(2, '0');
-  const seconds = String(totalSeconds % 60).padStart(2, '0');
-  return `${hours}:${minutes}:${seconds}`;
+  onNextPuzzle: () => void;
 }
 
 export function StatsModal({
@@ -41,18 +24,9 @@ export function StatsModal({
   targetWord,
   highContrast,
   onShare,
+  onNextPuzzle,
 }: StatsModalProps) {
-  const [countdown, setCountdown] = useState(getTimeUntilMidnight);
   const [copied, setCopied] = useState(false);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    setCountdown(getTimeUntilMidnight());
-    const interval = setInterval(() => {
-      setCountdown(getTimeUntilMidnight());
-    }, 1000);
-    return () => clearInterval(interval);
-  }, [isOpen]);
 
   const winPercentage =
     stats.played > 0 ? Math.round((stats.won / stats.played) * 100) : 0;
@@ -134,20 +108,11 @@ export function StatsModal({
         </div>
 
         {gameStatus !== 'IN_PROGRESS' && (
-          <div className="border-t border-zinc-200 dark:border-zinc-800 pt-4 flex items-center justify-between gap-4">
-            <div className="flex flex-col items-center flex-1 border-r border-zinc-200 dark:border-zinc-800 pr-3">
-              <span className="text-[11px] uppercase tracking-wider font-semibold text-zinc-500 dark:text-zinc-400">
-                Next Puzzle
-              </span>
-              <span className="text-xl font-extrabold tabular-nums mt-0.5">
-                {countdown}
-              </span>
-            </div>
-
+          <div className="border-t border-zinc-200 dark:border-zinc-800 pt-4 flex items-center gap-3">
             <button
               type="button"
               onClick={handleShareClick}
-              className={`flex-1 inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl font-bold text-white shadow-sm transition-transform active:scale-95 ${highlightBg} hover:opacity-95`}
+              className="flex-1 inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl font-bold border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-transform active:scale-95"
             >
               {copied ? (
                 <>
@@ -158,6 +123,24 @@ export function StatsModal({
                 <>
                   <Share2 className="w-4 h-4" />
                   Share
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={onNextPuzzle}
+              className={`flex-1 inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl font-bold text-white shadow-sm transition-transform active:scale-95 ${highlightBg} hover:opacity-95`}
+            >
+              {gameStatus === 'WON' ? (
+                <>
+                  Next Word
+                  <ArrowRight className="w-4 h-4" />
+                </>
+              ) : (
+                <>
+                  <RotateCcw className="w-4 h-4" />
+                  Play Again
                 </>
               )}
             </button>

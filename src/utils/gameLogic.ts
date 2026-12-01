@@ -21,34 +21,40 @@ export function getPuzzleDateString(now: Date = new Date()): string {
   return `${year}-${month}-${day}`;
 }
 
-export function getDailyTargetWord(
+export function getTargetWordByIndex(
   answers: string[],
-  now: Date = new Date()
+  puzzleIndex: number
 ): { word: string; index: number; dayIndex: number } {
-  const dayIndex = getDayIndex(now);
-  const wordIndex = Math.abs(dayIndex) % answers.length;
+  const wordIndex = Math.abs(puzzleIndex) % answers.length;
 
   return {
     word: answers[wordIndex].toUpperCase(),
     index: wordIndex,
-    dayIndex,
+    dayIndex: puzzleIndex,
   };
+}
+
+export function getDailyTargetWord(
+  answers: string[],
+  now: Date = new Date()
+): { word: string; index: number; dayIndex: number } {
+  return getTargetWordByIndex(answers, getDayIndex(now));
 }
 
 /**
  * Deterministic Word Chain target selection:
- * Each day's word starts with the final letter of yesterday's word.
+ * Each puzzle's word starts with the final letter of the previous puzzle's word.
  */
-export function getWordChainTargetWord(
+export function getWordChainTargetWordByIndex(
   answers: string[],
-  now: Date = new Date()
+  puzzleIndex: number
 ): {
   word: string;
   dayIndex: number;
   previousWord: string;
   requiredStartLetter: string;
 } {
-  const targetDay = Math.max(0, getDayIndex(now));
+  const targetIndex = Math.max(0, puzzleIndex);
   const byFirstLetter = new Map<string, string[]>();
   for (const w of answers) {
     const upper = w.toUpperCase();
@@ -64,7 +70,7 @@ export function getWordChainTargetWord(
   let current = answers[0].toUpperCase();
   let previous = current;
 
-  for (let d = 1; d <= targetDay; d++) {
+  for (let d = 1; d <= targetIndex; d++) {
     previous = current;
     const neededStart = previous[WORD_LENGTH - 1];
     const candidates = byFirstLetter.get(neededStart);
@@ -83,10 +89,22 @@ export function getWordChainTargetWord(
 
   return {
     word: current,
-    dayIndex: targetDay,
+    dayIndex: targetIndex,
     previousWord: previous,
     requiredStartLetter: previous[WORD_LENGTH - 1],
   };
+}
+
+export function getWordChainTargetWord(
+  answers: string[],
+  now: Date = new Date()
+): {
+  word: string;
+  dayIndex: number;
+  previousWord: string;
+  requiredStartLetter: string;
+} {
+  return getWordChainTargetWordByIndex(answers, getDayIndex(now));
 }
 
 /**
